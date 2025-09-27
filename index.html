@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <title>Block Blast Mobile — Swipe</title>
+  <style>
+    body {
+      margin: 0;
+      background: #041224;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: sans-serif;
+      color: #fff;
+    }
+    canvas {
+      background: #061427;
+      border-radius: 12px;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .hud {
+      position: absolute;
+      top: 8px;
+      width: 100%;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    Очки: <span id="score">0</span> | Жизни: <span id="lives">3</span>
+  </div>
+  <canvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const livesEl = document.getElementById("lives");
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let paddle = { w: 100, h: 16, x: canvas.width/2 - 60, y: canvas.height - 40, speed: 20 };
+    let ball = { x: canvas.width/2, y: canvas.height/2, r: 10, dx: 5, dy: -5 };
+    let bricks = [];
+    let cols = 4, rows = 8, brickW = 70, brickH = 24, pad = 15;
+    let score = 0, lives = 3;
+
+    function createBricks() {
+      bricks = [];
+      for(let c=0;c<cols;c++){
+        bricks[c] = [];
+        for(let r=0;r<rows;r++){
+          bricks[c][r] = { x:c*(brickW+pad)+470, y:r*(brickH+pad)+60, status:1 };
+        }
+      }
+    }
+    createBricks();
+
+    function draw() {
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      // Paddle
+      ctx.fillStyle="#0ea5a6";
+      ctx.fillRect(paddle.x,paddle.y,paddle.w,paddle.h);
+      // Ball
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+      ctx.fillStyle="#ffd56b";
+      ctx.fill();
+      // Bricks
+      for(let c=0;c<cols;c++){
+        for(let r=0;r<rows;r++){
+          let b = bricks[c][r];
+          if(b.status){
+            ctx.fillStyle="#ff6b6b";
+            ctx.fillRect(b.x,b.y,brickW,brickH);
+          }
+        }
+      }
+    }
+
+    function update() {
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      if(ball.x+ball.r > canvas.width || ball.x-ball.r < 0) ball.dx = -ball.dx;
+      if(ball.y-ball.r < 0) ball.dy = -ball.dy;
+
+      if(ball.y+ball.r > paddle.y && ball.x > paddle.x && ball.x < paddle.x+paddle.w) {
+        ball.dy = -ball.dy;
+      }
+
+      if(ball.y+ball.r > canvas.height) {
+        lives--;
+        livesEl.textContent = lives;
+        if(lives<=0){ alert("Игра окончена!"); document.location.reload(); }
+        else { ball.x=canvas.width/2; ball.y=canvas.height/2; ball.dy=-4; }
+      }
+
+      for(let c=0;c<cols;c++){
+        for(let r=0;r<rows;r++){
+          let b = bricks[c][r];
+          if(b.status){
+            if(ball.x > b.x && ball.x < b.x+brickW && ball.y > b.y && ball.y < b.y+brickH){
+              ball.dy = -ball.dy;
+              b.status=0;
+              score+=10;
+              scoreEl.textContent = score;
+            }
+          }
+        }
+      }
+      draw();
+      requestAnimationFrame(update);
+    }
+    update();
+
+    // ===== Swipe управление =====
+    let touchStartX = null;
+    canvas.addEventListener("touchstart", e => {
+      touchStartX = e.touches[0].clientX;
+    });
+    canvas.addEventListener("touchmove", e => {
+      if(touchStartX !== null){
+        let currentX = e.touches[0].clientX;
+        let diff = currentX - touchStartX;
+        paddle.x += diff * 1; // чувствительность
+        paddle.x = Math.max(0, Math.min(canvas.width - paddle.w, paddle.x));
+        touchStartX = currentX;
+      }
+    });
+    canvas.addEventListener("touchend", ()=>{ touchStartX = null; });
+  </script>
+</body>
+</html>
